@@ -1,10 +1,10 @@
 {
-  "versionCode": 21,
-  "versionName": "0.2.19",
+  "versionCode": 22,
+  "versionName": "0.2.20",
   "title": "发现新版本",
-  "notes": "更新在线诗歌搜索、音频和简谱／钢琴谱；修复谱图符号黑块，使用 WebView 显示 SVG；优化打开速度与加载提示；修复在线诗歌标注跳转及高亮错位。",
-  "apkUrl": "https://pub-60f079aabd834aaaab067a13b0b82c48.r2.dev/release-0.2.19.apk",
-  "apkSizeBytes": 554923862,
-  "releaseUrl": "https://github.com/klay-ke/lord-library-release/releases/tag/v0.2.19",
+  "notes": "新增圣经 AI 故事与经文查找、现有曲库 AI 选歌；支持连接预检和中转；优化 AI 加载状态和清空行为，统一按钮图标并移除结果顶部多余关闭按钮。",
+  "apkUrl": "https://pub-60f079aabd834aaaab067a13b0b82c48.r2.dev/release-0.2.20.apk",
+  "apkSizeBytes": 554956666,
+  "releaseUrl": "https://github.com/klay-ke/lord-library-release/releases/tag/v0.2.20",
   "required": false
 }
