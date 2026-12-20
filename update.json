@@ -1,10 +1,10 @@
 {
-  "versionCode": 64,
-  "versionName": "0.2.62",
+  "versionCode": 65,
+  "versionName": "0.2.63",
   "title": "发现新版本",
   "notes": "本次更新内容\n\n• 新增小窗阅读：支持将阅读内容悬浮在当前页面，方便随时查阅、切换及对照阅读。\n• 新增分屏阅读：支持同时打开两份内容，方便对照圣经、晨兴、生命读经及文集，提升研读效率。\n• 新增 AI 智能助手：支持智能问答、经文查找、圣经故事搜索及诗歌推荐。\n• 新增全曲库离线伴奏：涵盖五大诗歌分类，共 3,146 首，支持单节及全节播放，无需联网。",
-  "apkUrl": "https://pub-60f079aabd834aaaab067a13b0b82c48.r2.dev/release-0.2.62.apk",
+  "apkUrl": "https://pub-60f079aabd834aaaab067a13b0b82c48.r2.dev/release-0.2.63.apk",
   "apkSizeBytes": 565800898,
-  "releaseUrl": "https://github.com/klay-ke/lord-library-release/releases/tag/v0.2.62",
+  "releaseUrl": "https://github.com/klay-ke/lord-library-release/releases/tag/v0.2.63",
   "required": false
 }
