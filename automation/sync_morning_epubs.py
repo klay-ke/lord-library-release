@@ -223,18 +223,43 @@ def page_topic(blocks: dict[str, Block]) -> str:
     return ""
 
 
+def page_contents(root: Block, blocks: dict[str, Block]):
+    """Follow content IDs even when loadPageChunk omits collapsed children."""
+    seen = {root.id}
+    pending = [(key, False) for key in root.content]
+    while pending:
+        missing = list(dict.fromkeys(key for key, _ in pending if key not in blocks))
+        for start in range(0, len(missing), 50):
+            batch = missing[start:start + 50]
+            data = notion_post("syncRecordValues", {
+                "requests": [
+                    {"pointer": {"table": "block", "id": key}, "version": -1}
+                    for key in batch
+                ]
+            })
+            blocks.update(parse_blocks(data))
+            if any(key not in blocks or not blocks[key].type for key in batch):
+                raise RuntimeError(f"Notion 子项未完整返回：{root.id}")
+        current, pending = pending, []
+        for key, in_epub_section in current:
+            if key in seen:
+                continue
+            seen.add(key)
+            item = blocks[key]
+            yield item, in_epub_section
+            if item.type not in {"page", "collection_view", "collection_view_page"}:
+                section = in_epub_section or "epub" in item.title.casefold()
+                pending.extend((child, section) for child in item.content)
+
+
 def find_resource_page(event: Candidate, blocks: dict[str, Block]) -> Block | None:
-    root = blocks[event.event_id]
-    children = [blocks[child] for child in root.content if child in blocks]
-    direct = next(
-        (block for block in children if block.type == "page" and "资源" in block.title),
-        None,
-    )
-    if direct:
-        return direct
+    children = []
+    for block, _ in page_contents(blocks[event.event_id], blocks):
+        if block.type == "page" and re.search("[资資]源", block.title):
+            return block
+        if block.type in {"collection_view", "collection_view_page"}:
+            children.append(block)
     for block in children:
-        if block.type not in {"collection_view", "collection_view_page"}:
-            continue
         if not block.collection_id or not block.view_ids:
             raise RuntimeError(f"Notion 数据库缺少查询信息：{block.id}")
         # Query database rows, not page_sort (which may omit newly added pages).
@@ -259,7 +284,7 @@ def find_resource_page(event: Candidate, blocks: dict[str, Block]) -> Block | No
                 row = rows.get(row_id)
                 if row is None:
                     row = load_notion_page(row_id)[row_id]
-                if row.type == "page" and row.parent_id == block.collection_id and "资源" in row.title:
+                if row.type == "page" and row.parent_id == block.collection_id and re.search("[资資]源", row.title):
                     return row
             if not result.get("hasMore", False):
                 break
@@ -288,28 +313,34 @@ def epub_from_notion(event: Candidate, event_blocks: dict[str, Block]) -> tuple[
     if resource is None:
         raise RuntimeError(f"{event.code} 未找到资源页，不能判定为没有 EPUB")
     blocks = load_notion_page(resource.id)
-    files = [block for block in blocks.values() if block.type == "file" and block.source]
-    direct = next((block for block in files if block.title.lower().endswith(".epub")), None)
-    if direct:
-        return request_bytes(signed_notion_url(direct), timeout=240), "notion-epub"
-    archive = next((
-        block for block in files
-        if block.title.lower().endswith(".zip")
-        and "epub" in block.title.lower()
-        and "pdb" in block.title.lower()
-    ), None)
-    if archive is None:
-        return None
-    payload = request_bytes(signed_notion_url(archive), timeout=240)
-    with zipfile.ZipFile(io.BytesIO(payload)) as bundle:
-        epubs = [
-            name for name in bundle.namelist()
-            if not name.endswith("/") and name.lower().endswith(".epub")
-        ]
-        if not epubs:
-            raise RuntimeError(f"{archive.title} 内没有 EPUB")
-        selected = max(epubs, key=lambda name: bundle.getinfo(name).file_size)
-        return bundle.read(selected), "notion-zip"
+    archives = []
+    for block, section in page_contents(blocks.get(resource.id, resource), blocks):
+        if block.type != "file":
+            continue
+        name = block.title.casefold()
+        if not name.endswith((".epub", ".zip")):
+            name = urllib.parse.unquote(urllib.parse.urlsplit(block.source).path).casefold()
+        if name.endswith(".epub"):
+            log(f"[{event.code}] EPUB：{block.title}")
+            return request_bytes(signed_notion_url(block), timeout=240), "notion-epub"
+        if name.endswith(".zip") and ("epub" in name or (section and "pdb" not in name)):
+            archives.append(block)
+    for archive in archives:
+        log(f"[{event.code}] 检查压缩包：{archive.title}")
+        payload = request_bytes(signed_notion_url(archive), timeout=240)
+        with zipfile.ZipFile(io.BytesIO(payload)) as bundle:
+            epubs = [
+                entry for entry in bundle.infolist()
+                if entry.filename.casefold().endswith(".epub")
+                and "__MACOSX" not in entry.filename.split("/")
+                and not entry.filename.split("/")[-1].startswith("._")
+            ]
+            if epubs:
+                selected = max(epubs, key=lambda entry: entry.file_size)
+                return bundle.read(selected), "notion-zip"
+    if archives:
+        raise RuntimeError(f"{event.code} 候选压缩包内均未找到 EPUB")
+    return None
 
 
 def validate_epub(payload: bytes) -> dict:

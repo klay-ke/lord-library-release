@@ -1,4 +1,6 @@
+import io
 import unittest
+import zipfile
 from contextlib import ExitStack
 from unittest.mock import Mock
 from unittest.mock import patch
@@ -80,6 +82,37 @@ class ResourceDiscoveryTests(unittest.TestCase):
     def test_resource_without_attachment_returns_none(self):
         with patch.object(sync, "find_resource_page", return_value=block("resource")), patch.object(sync, "load_notion_page", return_value={}):
             self.assertIsNone(sync.epub_from_notion(self.event, self.blocks))
+
+    def test_resource_formats(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as bundle:
+            bundle.writestr("__MACOSX/._book.epub", b"metadata")
+            bundle.writestr("books/book.epub", b"book")
+        for title, kind in [
+            ("22冬《晨兴》.epub", "notion-epub"),
+            ("epub&pdb.ZIP", "notion-zip"),
+            ("2026-6-TGC.epub.zip", "notion-zip"),
+            ("晨兴.zip", "notion-zip"),
+        ]:
+            with self.subTest(title=title), ExitStack() as stack:
+                resource = block("resource", content=("heading",))
+                page = {
+                    "resource": resource,
+                    "heading": block("heading", "header_4", "epub&pdb文件", content=("pdb", "book")),
+                }
+                records = {
+                    key: {"value": {"id": key, "type": "file", "properties": {
+                        "title": [[name]], "source": [["https://example.org/" + key]],
+                    }}}
+                    for key, name in [("pdb", "book.pdb.zip"), ("book", title)]
+                }
+                stack.enter_context(patch.object(sync, "find_resource_page", return_value=resource))
+                stack.enter_context(patch.object(sync, "load_notion_page", return_value=page))
+                stack.enter_context(patch.object(sync, "notion_post", return_value={"recordMap": {"block": records}}))
+                payload = archive.getvalue() if kind == "notion-zip" else b"book"
+                download = stack.enter_context(patch.object(sync, "request_bytes", return_value=payload))
+                self.assertEqual(sync.epub_from_notion(self.event, self.blocks), (b"book", kind))
+                download.assert_called_once_with("https://example.org/book", timeout=240)
 
 
 class NotionOnlySyncTests(unittest.TestCase):
