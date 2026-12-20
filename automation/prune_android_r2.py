@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
-from urllib.request import urlopen
+import tempfile
 import subprocess
 
 APK = re.compile(r"release-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.apk")
@@ -42,8 +42,12 @@ def main():
     head = s3.head_object(Bucket=bucket, Key=key)
     if head["ContentLength"] != asset["size"]:
         raise SystemExit("R2 size mismatch")
-    with urlopen(manifest["apkUrl"], timeout=120) as response:
-        digest = hashlib.file_digest(response, "sha256").hexdigest()
+    with tempfile.TemporaryFile() as download:
+        subprocess.run(["curl", "--fail", "--silent", "--show-error", "--location",
+                        "--retry", "3", "--max-time", "360", manifest["apkUrl"]],
+                       stdout=download, check=True)
+        download.seek(0)
+        digest = hashlib.file_digest(download, "sha256").hexdigest()
     if "sha256:" + digest != asset.get("digest") or digest != head["Metadata"].get("sha256"):
         raise SystemExit("Public download failed checksum verification")
     print(f"Verified {key} SHA-256 {digest}", flush=True)
