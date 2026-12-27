@@ -1,10 +1,10 @@
 {
-  "versionCode": 82,
-  "versionName": "0.2.80",
+  "versionCode": 83,
+  "versionName": "0.2.81",
   "title": "发现新版本",
   "notes": "• 新增属灵书报：收录 677 本属灵书报，涵盖福音、造就、教会与事奉、读经、传记及文集等类别，支持离线阅读、小窗及分屏阅读。\n• 新增书目搜索：支持搜索属灵书报的书号、书名及作者，以及倪柝声、李常受文集的文章标题。\n• 新增继续阅读：自动记录最近阅读的文章及进度，方便下次直接接续阅读。\n• 修复已知问题：改善阅读界面排版、滑动流畅度及应用稳定性。",
-  "apkUrl": "https://pub-60f079aabd834aaaab067a13b0b82c48.r2.dev/release-0.2.80.apk",
-  "apkSizeBytes": 644398897,
-  "releaseUrl": "https://github.com/klay-ke/lord-library-release/releases/tag/v0.2.80",
+  "apkUrl": "https://pub-60f079aabd834aaaab067a13b0b82c48.r2.dev/release-0.2.81.apk",
+  "apkSizeBytes": 644398901,
+  "releaseUrl": "https://github.com/klay-ke/lord-library-release/releases/tag/v0.2.81",
   "required": false
 }
